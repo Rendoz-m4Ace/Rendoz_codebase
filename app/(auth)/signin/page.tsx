@@ -55,7 +55,7 @@ export default function SignInPage() {
         phone: apiUser.phone,
       };
       sessionStorage.setItem(SIGNUP_STORAGE_KEY, JSON.stringify(draft));
-      await authApi.resendEmailOtp();
+      await authApi.resendEmailOtp(apiUser.email);
       router.push('/signup');
       return;
     }
