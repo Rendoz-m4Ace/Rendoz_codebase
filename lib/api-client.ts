@@ -106,8 +106,8 @@ export const authApi = {
 
   verifyEmail: (code: string) => post<UserResponse>('/api/auth/verify-email', { code }),
 
-  resendEmailOtp: () =>
-    post<MessageResponse>('/api/auth/resend-otp', { purpose: 'email_verification' }),
+  resendEmailOtp: (email?: string) =>
+    post<MessageResponse>('/api/auth/resend-otp', { purpose: 'email_verification', email }),
 
   becomeOwner: (input: { nin?: string; location?: string } = {}) =>
     post<UserResponse>('/api/auth/become-owner', input),

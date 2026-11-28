@@ -223,7 +223,7 @@ export default function SignUpPage() {
 
   const handleResendEmailOtp = async () => {
     setError('');
-    const result = await authApi.resendEmailOtp();
+    const result = await authApi.resendEmailOtp(email);
     if (!result.ok) return setError(result.error);
     emailCountdown.reset();
     setEmailOtp(Array(6).fill(''));
