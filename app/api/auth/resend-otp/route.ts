@@ -205,12 +205,26 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    sendOtpEmail({
-      to: userEmail,
-      fullName: userName,
-      code: plainOtp,
-      purpose: purpose as OtpPurpose,
-    }).catch((err) => console.error("[resend-otp] Email error:", err));
+    try {
+      await sendOtpEmail({
+        to: userEmail,
+        fullName: userName,
+        code: plainOtp,
+        purpose: purpose as OtpPurpose,
+      });
+    } catch (err) {
+      console.error("[resend-otp] Email error:", err);
+      if (purpose === "password_reset") {
+        return NextResponse.json(
+          { message: "If that email is registered, a new code has been sent." },
+          { status: 200 }
+        );
+      }
+      return NextResponse.json(
+        { error: "We couldn't send the verification email. Check the email settings and try again." },
+        { status: 503 }
+      );
+    }
 
     return NextResponse.json(
       { message: "A new verification code has been sent to your email." },

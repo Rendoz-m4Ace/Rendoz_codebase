@@ -131,6 +131,7 @@ export default function SignUpPage() {
         setLastName(draft.lastName);
         setEmail(draft.email);
         setPhone(draft.phone ?? '');
+        if (typeof draft.codeEmailed === 'boolean') setCodeEmailed(draft.codeEmailed);
       } else if (isAccountRole(roleParam)) {
         setRole(roleParam);
         setStep('details');
@@ -144,9 +145,9 @@ export default function SignUpPage() {
 
   useEffect(() => {
     if (!hydrated) return;
-    const draft: SignupDraft = { step, role, firstName, lastName, email, phone };
+    const draft: SignupDraft = { step, role, firstName, lastName, email, phone, codeEmailed };
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
-  }, [hydrated, step, role, firstName, lastName, email, phone]);
+  }, [hydrated, step, role, firstName, lastName, email, phone, codeEmailed]);
 
   useEffect(() => {
     if (status !== 'authenticated') return;
@@ -225,6 +226,7 @@ export default function SignUpPage() {
     setError('');
     const result = await authApi.resendEmailOtp(email);
     if (!result.ok) return setError(result.error);
+    setCodeEmailed(true);
     emailCountdown.reset();
     setEmailOtp(Array(6).fill(''));
   };

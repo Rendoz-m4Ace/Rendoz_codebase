@@ -71,6 +71,7 @@ export async function sendOtpEmail({
       console.warn(
         `[otp] EMAIL_ENABLED is not "true": the ${purpose} code for a user was NOT sent, so they cannot finish. Set EMAIL_ENABLED=true and RESEND_API_KEY.`,
       );
+      throw new Error("Email delivery is disabled. Set EMAIL_ENABLED=true to send OTP emails.");
     }
     return;
   }

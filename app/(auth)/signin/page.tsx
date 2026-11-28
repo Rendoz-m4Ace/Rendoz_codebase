@@ -46,6 +46,7 @@ export default function SignInPage() {
     if (!apiUser.is_email_verified) {
       // Signed in but unverified: finish verification on the sign-up page
       const [firstName = '', ...rest] = apiUser.full_name.split(' ');
+      const resend = await authApi.resendEmailOtp(apiUser.email);
       const draft: SignupDraft = {
         step: 'email-otp',
         role: apiUser.role.includes('owner') ? 'owner' : 'renter',
@@ -53,9 +54,9 @@ export default function SignInPage() {
         lastName: rest.join(' '),
         email: apiUser.email,
         phone: apiUser.phone,
+        codeEmailed: resend.ok,
       };
       sessionStorage.setItem(SIGNUP_STORAGE_KEY, JSON.stringify(draft));
-      await authApi.resendEmailOtp(apiUser.email);
       router.push('/signup');
       return;
     }
