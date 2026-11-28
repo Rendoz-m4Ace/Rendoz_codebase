@@ -14,6 +14,14 @@ import { verifyAccessToken } from "@/lib/jwt";
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
+type VerificationUser = {
+  id: string;
+  full_name: string;
+  email: string;
+  is_email_verified: boolean;
+  is_active: boolean;
+};
+
 // ── Validation schema ────────────────────────────────────────────────────────
 
 const ResendOtpSchema = z.object({
@@ -54,13 +62,7 @@ export async function POST(req: NextRequest) {
     if (purpose === "email_verification") {
       const accessToken = await getAccessTokenFromCookies();
       const payload = accessToken ? await verifyAccessToken(accessToken) : null;
-      let rawUser: {
-        id: string;
-        full_name: string;
-        email: string;
-        is_email_verified: boolean;
-        is_active: boolean;
-      } | null = null;
+      let rawUser: VerificationUser | null = null;
       let lookupError: unknown = null;
 
       if (payload) {
@@ -69,7 +71,7 @@ export async function POST(req: NextRequest) {
           .select("id, full_name, email, is_email_verified, is_active")
           .eq("id", payload.sub)
           .maybeSingle();
-        rawUser = result.data as typeof rawUser;
+        rawUser = result.data as unknown as VerificationUser | null;
         lookupError = result.error;
       } else if (email) {
         // Registration normally sets an auth cookie, but email-based resend also
@@ -80,7 +82,7 @@ export async function POST(req: NextRequest) {
           .select("id, full_name, email, is_email_verified, is_active")
           .eq("email", email)
           .maybeSingle();
-        rawUser = result.data as typeof rawUser;
+        rawUser = result.data as unknown as VerificationUser | null;
         lookupError = result.error;
       } else {
         return NextResponse.json({ error: "Email address is required." }, { status: 422 });
