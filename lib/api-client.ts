@@ -100,6 +100,9 @@ export const authApi = {
   login: (identifier: string, password: string) =>
     post<UserResponse>('/api/auth/login', { identifier, password }),
 
+  googleSignIn: (input: { credential: string; intent: 'signin' | 'signup'; role?: 'renter' | 'owner'; phone?: string }) =>
+    post<UserResponse>('/api/auth/google', input),
+
   logout: () => post<MessageResponse>('/api/auth/logout'),
 
   refresh: () => post<UserResponse>('/api/auth/refresh'),

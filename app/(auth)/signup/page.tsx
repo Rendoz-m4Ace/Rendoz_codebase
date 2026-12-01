@@ -35,7 +35,6 @@ import {
   toLocalNgPhone,
 } from '@/lib/validation';
 import { authApi } from '@/lib/api-client';
-import { mockGoogleAuth } from '@/lib/mock-auth';
 
 const STORAGE_KEY = SIGNUP_STORAGE_KEY;
 
@@ -165,10 +164,21 @@ export default function SignUpPage() {
     goTo('details');
   };
 
-  const handleGoogle = async () => {
+  const handleGoogle = async (credential: string) => {
     setError('');
-    const result = await mockGoogleAuth();
-    setError(result.message);
+    if (!role) return setError('Choose whether you want to rent or list items first.');
+    if (!isValidNgPhone(phone)) return setError('Enter a valid Nigerian phone number before continuing with Google.');
+    setLoading(true);
+    const result = await authApi.googleSignIn({
+      credential,
+      intent: 'signup',
+      role,
+      phone: toLocalNgPhone(phone),
+    });
+    setLoading(false);
+    if (!result.ok) return setError(result.error);
+    sessionStorage.removeItem(STORAGE_KEY);
+    setSessionUser(result.data.user);
   };
 
   const handleDetails = async (e: React.FormEvent) => {
@@ -419,7 +429,7 @@ export default function SignUpPage() {
               </span>
             </label>
             <PrimaryButton loading={loading}>{ROLE_COPY[role].cta}</PrimaryButton>
-            <GoogleButton onClick={handleGoogle} disabled={loading} />
+            <GoogleButton onCredential={handleGoogle} disabled={loading} />
           </form>
         </>
       )}

@@ -12,7 +12,6 @@ import { useAuth } from '@/context/AuthContext';
 import { getDashboardPath } from '@/lib/account-routes';
 import { authApi } from '@/lib/api-client';
 import { isValidEmail, isValidNgPhone, toLocalNgPhone } from '@/lib/validation';
-import { mockGoogleAuth } from '@/lib/mock-auth';
 
 export default function SignInPage() {
   const router = useRouter();
@@ -63,10 +62,13 @@ export default function SignInPage() {
     setSessionUser(apiUser);
   };
 
-  const handleGoogle = async () => {
+  const handleGoogle = async (credential: string) => {
     setError('');
-    const result = await mockGoogleAuth();
-    setError(result.message);
+    setLoading(true);
+    const result = await authApi.googleSignIn({ credential, intent: 'signin' });
+    setLoading(false);
+    if (!result.ok) return setError(result.error);
+    setSessionUser(result.data.user);
   };
 
   return (
@@ -130,7 +132,7 @@ export default function SignInPage() {
         <PrimaryButton loading={loading}>
           Sign In <ArrowRight size={16} />
         </PrimaryButton>
-        <GoogleButton onClick={handleGoogle} disabled={loading} />
+        <GoogleButton onCredential={handleGoogle} disabled={loading} />
       </form>
     </AuthShell>
   );
