@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { X, Menu } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import RendozLogo from '@/component/brand/RendozLogo';
+import { getDashboardPath } from '@/lib/account-routes';
 
 export default function HomeNavbar() {
   const { user, status, logout } = useAuth();
@@ -51,7 +52,7 @@ export default function HomeNavbar() {
           {isReady && (
             isAuthenticated ? (
               <Link
-                href="/dashboard"
+                href={getDashboardPath(user!.role)}
                 className="min-h-11 inline-flex items-center px-6 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition-colors shadow-md"
               >
                 My Account
@@ -103,7 +104,7 @@ export default function HomeNavbar() {
             {isAuthenticated ? (
               <>
                 <Link
-                  href="/dashboard"
+                  href={getDashboardPath(user!.role)}
                   onClick={() => setIsOpen(false)}
                   className="min-h-11 flex items-center justify-center rounded-full bg-orange-500 text-white text-sm font-semibold"
                 >

@@ -39,10 +39,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  // Redirect if unauthenticated; this is the owner dashboard, so renters go back to browsing
+  // Redirect users to the correct account dashboard.
   useEffect(() => {
     if (status === 'unauthenticated') router.replace('/signin');
-    else if (status === 'authenticated' && user?.role !== 'owner') router.replace('/');
+    else if (status === 'authenticated' && user?.role !== 'owner') router.replace('/renter/dashboard');
   }, [status, user, router]);
 
   // If user tries to access listing pages without a complete profile, redirect to profile
