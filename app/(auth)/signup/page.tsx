@@ -26,6 +26,7 @@ import {
   type SignupStep,
 } from '@/component/auth/signupDraft';
 import { useAuth, type AccountRole } from '@/context/AuthContext';
+import { getDashboardPath } from '@/lib/account-routes';
 import {
   isValidEmail,
   isValidNgPhone,
@@ -150,9 +151,8 @@ export default function SignUpPage() {
   }, [hydrated, step, role, firstName, lastName, email, phone, codeEmailed]);
 
   useEffect(() => {
-    if (status !== 'authenticated') return;
-    // Owners land on their profile so they can finish owner setup before listing
-    router.push(user?.role === 'owner' ? '/dashboard/profile' : '/');
+    if (status !== 'authenticated' || !user) return;
+    router.replace(getDashboardPath(user.role));
   }, [status, user, router]);
 
   const goTo = (next: SignupStep) => {

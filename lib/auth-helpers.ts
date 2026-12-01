@@ -14,8 +14,8 @@ const REFRESH_COOKIE_NAME = "rendoz_refresh_token";
 
 // Access token cookie: 15 min
 const ACCESS_COOKIE_MAX_AGE = 15 * 60;
-// Refresh token cookie: 30 days
-const REFRESH_COOKIE_MAX_AGE = 30 * 24 * 60 * 60;
+// Refresh token cookie: sliding 30-minute idle window
+const REFRESH_COOKIE_MAX_AGE = 30 * 60;
 
 const IS_PRODUCTION = process.env.NODE_ENV === "production";
 

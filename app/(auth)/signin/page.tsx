@@ -9,6 +9,7 @@ import PrimaryButton from '@/component/auth/PrimaryButton';
 import GoogleButton from '@/component/auth/GoogleButton';
 import { SIGNUP_STORAGE_KEY, type SignupDraft } from '@/component/auth/signupDraft';
 import { useAuth } from '@/context/AuthContext';
+import { getDashboardPath } from '@/lib/account-routes';
 import { authApi } from '@/lib/api-client';
 import { isValidEmail, isValidNgPhone, toLocalNgPhone } from '@/lib/validation';
 import { mockGoogleAuth } from '@/lib/mock-auth';
@@ -24,9 +25,8 @@ export default function SignInPage() {
   const { user, setSessionUser, status } = useAuth();
 
   useEffect(() => {
-    if (status !== 'authenticated') return;
-    // Owners land on the dashboard (layout gates listing until the profile is complete)
-    router.push(user?.role === 'owner' ? '/dashboard' : '/');
+    if (status !== 'authenticated' || !user) return;
+    router.replace(getDashboardPath(user.role));
   }, [status, user, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
