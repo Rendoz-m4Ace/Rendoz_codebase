@@ -154,6 +154,7 @@ export async function POST(req: NextRequest) {
       .select("created_at")
       .eq("user_id", userId)
       .eq("purpose", purpose as OtpPurpose)
+      .eq("used", false)
       .gt("created_at", cooldownThreshold)
       .order("created_at", { ascending: false })
       .limit(1)
@@ -215,6 +216,16 @@ export async function POST(req: NextRequest) {
     } catch (err) {
       console.error("[resend-otp] Email error:", err);
       if (purpose === "password_reset") {
+        const { error: invalidateError } = await supabase
+          .from("otp_codes")
+          .update({ used: true })
+          .eq("user_id", userId)
+          .eq("purpose", purpose)
+          .eq("code", otpHash)
+          .eq("used", false);
+        if (invalidateError) {
+          console.error("[resend-otp] Failed to invalidate undelivered reset code:", invalidateError);
+        }
         return NextResponse.json(
           { message: "If that email is registered, a new code has been sent." },
           { status: 200 }

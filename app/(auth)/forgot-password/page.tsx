@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { ArrowLeft, Eye, EyeOff, KeyRound, Lock, Mail } from 'lucide-react';
 import AuthShell from '@/component/auth/AuthShell';
 import OtpInput from '@/component/auth/OtpInput';
@@ -14,7 +13,6 @@ import { isValidEmail, passwordServerError } from '@/lib/validation';
 type ResetStep = 'email' | 'code' | 'password';
 
 export default function ForgotPasswordPage() {
-  const router = useRouter();
   const [step, setStep] = useState<ResetStep>('email');
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState<string[]>(Array(6).fill(''));
@@ -69,7 +67,14 @@ export default function ForgotPasswordPage() {
       }
       return;
     }
-    router.push('/signin');
+    try {
+      sessionStorage.setItem(
+        'rendoz:password-reset-notice',
+        result.data.confirmation_email_sent ? 'sent' : 'not-sent'
+      );
+    } catch { /* session storage unavailable */ }
+    // Reload so the login screen reads the cleared auth cookies after reset.
+    window.location.replace('/signin');
   };
 
   return (

@@ -20,9 +20,22 @@ export default function SignInPage() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(false);
 
   const { user, setSessionUser, status } = useAuth();
+
+  useEffect(() => {
+    try {
+      const resetNotice = sessionStorage.getItem('rendoz:password-reset-notice');
+      if (resetNotice) {
+        setNotice(resetNotice === 'sent'
+          ? 'Your password was reset successfully. A confirmation email was sent.'
+          : 'Your password was reset successfully, but we could not send a confirmation email.');
+        sessionStorage.removeItem('rendoz:password-reset-notice');
+      }
+    } catch { /* session storage unavailable */ }
+  }, []);
 
   useEffect(() => {
     if (status !== 'authenticated' || !user) return;
@@ -83,6 +96,12 @@ export default function SignInPage() {
       {error && (
         <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl px-4 py-3 mb-5">
           {error}
+        </p>
+      )}
+
+      {notice && (
+        <p role="status" className="text-sm text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 mb-5">
+          {notice}
         </p>
       )}
 

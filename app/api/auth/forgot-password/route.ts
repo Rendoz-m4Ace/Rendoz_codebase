@@ -82,12 +82,28 @@ export async function POST(req: NextRequest) {
       return SAFE_RESPONSE;
     }
 
-    sendOtpEmail({
-      to: user.email,
-      fullName: user.full_name,
-      code: plainOtp,
-      purpose: "password_reset",
-    }).catch((err) => console.error("[forgot-password] Email error:", err));
+    try {
+      // Await delivery so serverless runtimes do not stop the email send when
+      // this handler returns its anti-enumeration response.
+      await sendOtpEmail({
+        to: user.email,
+        fullName: user.full_name,
+        code: plainOtp,
+        purpose: "password_reset",
+      });
+    } catch (err) {
+      console.error("[forgot-password] Email error:", err);
+      const { error: invalidateError } = await supabase
+        .from("otp_codes")
+        .update({ used: true })
+        .eq("user_id", user.id)
+        .eq("purpose", "password_reset")
+        .eq("code", otpHash)
+        .eq("used", false);
+      if (invalidateError) {
+        console.error("[forgot-password] Failed to invalidate undelivered code:", invalidateError);
+      }
+    }
 
     return SAFE_RESPONSE;
   } catch (err) {
