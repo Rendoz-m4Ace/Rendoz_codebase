@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowLeft,
   ArrowRight,
@@ -96,6 +96,7 @@ function stepLabel(step: SignupStep): string {
 
 export default function SignUpPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user, setSessionUser, status } = useAuth();
 
   const [step, setStep] = useState<SignupStep>('role');
@@ -150,9 +151,21 @@ export default function SignUpPage() {
 
   useEffect(() => {
     if (status !== 'authenticated') return;
-    // Owners land on their profile so they can finish owner setup before listing
-    router.push(user?.role === 'owner' ? '/dashboard/profile' : '/');
-  }, [status, user, router]);
+
+    const returnTo = searchParams.get('returnTo');
+
+    if (user?.role === 'owner') {
+      // Owners always land on the dashboard.
+      // The dashboard layout shows a profile-incomplete banner and gates
+      // listing pages until the owner finishes setup — no hard redirect needed.
+      router.push('/dashboard');
+    } else if (returnTo) {
+      const isSafeRelative = returnTo.startsWith('/') && !returnTo.startsWith('//');
+      router.push(isSafeRelative ? returnTo : '/');
+    } else {
+      router.push('/');
+    }
+  }, [status, user, router, searchParams]);
 
   const goTo = (next: SignupStep) => {
     setError('');

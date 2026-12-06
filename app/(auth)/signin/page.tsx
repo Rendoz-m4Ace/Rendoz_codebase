@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import AuthShell from '@/component/auth/AuthShell';
 import PrimaryButton from '@/component/auth/PrimaryButton';
@@ -15,6 +15,7 @@ import { mockGoogleAuth } from '@/lib/mock-auth';
 
 export default function SignInPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -25,9 +26,22 @@ export default function SignInPage() {
 
   useEffect(() => {
     if (status !== 'authenticated') return;
-    // Owners land on the dashboard (layout gates listing until the profile is complete)
-    router.push(user?.role === 'owner' ? '/dashboard' : '/');
-  }, [status, user, router]);
+
+    // If a returnTo destination was passed (e.g. from a product modal), honour it for renters.
+    // Owners always land on the dashboard regardless of returnTo, because
+    // their primary goal after login is to manage listings, not browse.
+    const returnTo = searchParams.get('returnTo');
+
+    if (user?.role === 'owner') {
+      router.push('/dashboard');
+    } else if (returnTo) {
+      // Validate: only allow same-origin relative paths to prevent open-redirect attacks.
+      const isSafeRelative = returnTo.startsWith('/') && !returnTo.startsWith('//');
+      router.push(isSafeRelative ? returnTo : '/');
+    } else {
+      router.push('/');
+    }
+  }, [status, user, router, searchParams]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,7 +58,8 @@ export default function SignInPage() {
 
     const apiUser = result.data.user;
     if (!apiUser.is_email_verified) {
-      // Signed in but unverified: finish verification on the sign-up page
+      // Signed in but unverified: finish verification on the sign-up page.
+      // Carry returnTo through so the user lands in the right place after verifying.
       const [firstName = '', ...rest] = apiUser.full_name.split(' ');
       const draft: SignupDraft = {
         step: 'email-otp',
@@ -56,7 +71,9 @@ export default function SignInPage() {
       };
       sessionStorage.setItem(SIGNUP_STORAGE_KEY, JSON.stringify(draft));
       await authApi.resendEmailOtp();
-      router.push('/signup');
+      const returnTo = searchParams.get('returnTo');
+      const signupHref = returnTo ? `/signup?returnTo=${encodeURIComponent(returnTo)}` : '/signup';
+      router.push(signupHref);
       return;
     }
     setSessionUser(apiUser);

@@ -51,10 +51,10 @@ export default function HomeNavbar() {
           {isReady && (
             isAuthenticated ? (
               <Link
-                href="/dashboard"
+                href={user?.role === 'owner' ? '/dashboard' : '/'}
                 className="min-h-11 inline-flex items-center px-6 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition-colors shadow-md"
               >
-                My Account
+                {user?.role === 'owner' ? 'My Dashboard' : 'My Account'}
               </Link>
             ) : (
               <>
@@ -103,11 +103,11 @@ export default function HomeNavbar() {
             {isAuthenticated ? (
               <>
                 <Link
-                  href="/dashboard"
+                  href={user?.role === 'owner' ? '/dashboard' : '/'}
                   onClick={() => setIsOpen(false)}
                   className="min-h-11 flex items-center justify-center rounded-full bg-orange-500 text-white text-sm font-semibold"
                 >
-                  My Account
+                  {user?.role === 'owner' ? 'My Dashboard' : 'My Account'}
                 </Link>
                 <button
                   type="button"

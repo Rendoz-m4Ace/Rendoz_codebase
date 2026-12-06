@@ -300,9 +300,12 @@ export default function DashboardOverviewPage() {
           </h1>
         </div>
         <div className="flex items-center gap-2 sm:gap-3">
-          <button className="min-h-10 px-4 rounded-full border border-orange-400 text-orange-500 text-sm font-semibold hover:bg-orange-50 transition-colors">
+          <Link
+            href="/"
+            className="min-h-10 px-4 rounded-full border border-orange-400 text-orange-500 text-sm font-semibold hover:bg-orange-50 transition-colors"
+          >
             Switch to Renting
-          </button>
+          </Link>
           <Link
             href="/dashboard/listings/new"
             className="flex items-center gap-1.5 min-h-10 px-4 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition-colors"
