@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { getSupabase, type DbOtpCode } from "@/lib/supabase";
-import { verifyOtpCode } from "@/lib/otp";
+import { sendPasswordResetConfirmationEmail, verifyOtpCode } from "@/lib/otp";
 import { hashPassword, clearAuthCookies } from "@/lib/auth-helpers";
 
 // ── Validation schema ────────────────────────────────────────────────────────
@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
     // Look up user
     const { data: rawUser, error: userError } = await supabase
       .from("users")
-      .select("id, email, password_hash, is_active")
+      .select("id, full_name, email, password_hash, is_active")
       .eq("email", email)
       .eq("is_active", true)
       .maybeSingle();
@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const user = rawUser as { id: string; email: string; password_hash: string; is_active: boolean };
+    const user = rawUser as { id: string; full_name: string; email: string; password_hash: string; is_active: boolean };
 
     // Find latest valid password-reset OTP
     const { data: otpRows, error: otpError } = await supabase
@@ -131,8 +131,22 @@ export async function POST(req: NextRequest) {
       .eq("user_id", user.id)
       .eq("revoked", false);
 
+    let confirmationEmailSent = false;
+    try {
+      confirmationEmailSent = await sendPasswordResetConfirmationEmail({
+        to: user.email,
+        fullName: user.full_name,
+      });
+    } catch (err) {
+      // A notification failure must not undo a password that was already reset.
+      console.error("[reset-password] Confirmation email error:", err);
+    }
+
     const response = NextResponse.json(
-      { message: "Password reset successfully. Please log in with your new password." },
+      {
+        message: "Password reset successfully. Please log in with your new password.",
+        confirmation_email_sent: confirmationEmailSent,
+      },
       { status: 200 }
     );
 

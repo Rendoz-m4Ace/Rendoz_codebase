@@ -71,6 +71,7 @@ export async function sendOtpEmail({
       console.warn(
         `[otp] EMAIL_ENABLED is not "true": the ${purpose} code for a user was NOT sent, so they cannot finish. Set EMAIL_ENABLED=true and RESEND_API_KEY.`,
       );
+      throw new Error("Email delivery is disabled. Set EMAIL_ENABLED=true to send OTP emails.");
     }
     return;
   }
@@ -168,4 +169,57 @@ export async function sendOtpEmail({
     console.error("[otp] Resend error:", error);
     throw new Error("Failed to send OTP email. Please try again.");
   }
+}
+
+/** Sends a security notice after a password reset has completed. */
+export async function sendPasswordResetConfirmationEmail({
+  to,
+  fullName,
+}: {
+  to: string;
+  fullName: string;
+}): Promise<boolean> {
+  if (!isEmailDeliveryEnabled()) {
+    console.warn("[otp] Password-reset confirmation email was skipped because EMAIL_ENABLED is not true.");
+    return false;
+  }
+
+  const safeName = fullName.replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[character] ?? character);
+  const subject = "Your Rendoz password was reset";
+  const text = `Hi ${fullName}, your Rendoz password was reset successfully. If you didn't make this change, contact Rendoz support right away.`;
+  const html = `
+<!DOCTYPE html>
+<html lang="en">
+<body style="margin:0;padding:32px;background:#f5f5f5;font-family:Arial,sans-serif;color:#1a1a1a;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#fff;border-radius:8px;">
+    <tr><td style="background:#FF6B35;padding:24px;text-align:center;color:#fff;font-size:24px;font-weight:700;">Rendoz</td></tr>
+    <tr><td style="padding:32px;">
+      <h1 style="margin:0 0 16px;font-size:20px;">Password reset successful</h1>
+      <p>Hi ${safeName},</p>
+      <p>Your Rendoz account password was changed successfully.</p>
+      <p>If you didn't make this change, contact Rendoz support right away.</p>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+
+  const { error } = await getResend().emails.send({
+    from: getSenderEmail(),
+    to,
+    subject,
+    text,
+    html,
+  });
+
+  if (error) {
+    console.error("[otp] Password-reset confirmation email error:", error);
+    throw new Error("Failed to send password-reset confirmation email.");
+  }
+  return true;
 }

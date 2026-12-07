@@ -92,6 +92,7 @@ export const listingsApi = {
 
 type UserResponse = { message?: string; user: ApiUser };
 type MessageResponse = { message: string };
+type PasswordResetResponse = MessageResponse & { confirmation_email_sent: boolean };
 
 export const authApi = {
   register: (input: { full_name: string; email: string; phone: string; password: string }) =>
@@ -106,8 +107,8 @@ export const authApi = {
 
   verifyEmail: (code: string) => post<UserResponse>('/api/auth/verify-email', { code }),
 
-  resendEmailOtp: () =>
-    post<MessageResponse>('/api/auth/resend-otp', { purpose: 'email_verification' }),
+  resendEmailOtp: (email?: string) =>
+    post<MessageResponse>('/api/auth/resend-otp', { purpose: 'email_verification', email }),
 
   becomeOwner: (input: { nin?: string; location?: string } = {}) =>
     post<UserResponse>('/api/auth/become-owner', input),
@@ -118,7 +119,7 @@ export const authApi = {
     post<MessageResponse>('/api/auth/resend-otp', { purpose: 'password_reset', email }),
 
   resetPassword: (input: { email: string; code: string; new_password: string }) =>
-    post<MessageResponse>('/api/auth/reset-password', input),
+    post<PasswordResetResponse>('/api/auth/reset-password', input),
 
   /** Current user; if the 15-min access token expired, refreshes once and retries. */
   async me(): Promise<ApiResult<UserResponse>> {

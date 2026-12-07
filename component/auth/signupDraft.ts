@@ -12,4 +12,5 @@ export interface SignupDraft {
   lastName: string;
   email: string;
   phone?: string;
+  codeEmailed?: boolean;
 }

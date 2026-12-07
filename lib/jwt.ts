@@ -16,8 +16,8 @@ function getRefreshSecret(): Uint8Array {
 
 // Access token: short-lived (15 minutes)
 const ACCESS_TOKEN_TTL  = "15m";
-// Refresh token: long-lived (30 days)
-const REFRESH_TOKEN_TTL = "30d";
+// Refresh token: sliding 30-minute idle window, renewed during active sessions.
+const REFRESH_TOKEN_TTL = "30m";
 
 // ── Payload shape ────────────────────────────────────────────────────────────
 
@@ -91,11 +91,9 @@ export async function verifyRefreshToken(
 
 // ── Expiry helpers ───────────────────────────────────────────────────────────
 
-/** Returns the Date at which a refresh token expires (30 days from now). */
+/** Returns the Date at which an inactive session expires (30 minutes from now). */
 export function refreshTokenExpiresAt(): Date {
-  const d = new Date();
-  d.setDate(d.getDate() + 30);
-  return d;
+  return new Date(Date.now() + 30 * 60 * 1000);
 }
 
 /** Returns the Date at which an access token expires (15 minutes from now). */

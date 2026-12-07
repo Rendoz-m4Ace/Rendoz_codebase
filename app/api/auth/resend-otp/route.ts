@@ -14,6 +14,14 @@ import { verifyAccessToken } from "@/lib/jwt";
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
+type VerificationUser = {
+  id: string;
+  full_name: string;
+  email: string;
+  is_email_verified: boolean;
+  is_active: boolean;
+};
+
 // ── Validation schema ────────────────────────────────────────────────────────
 
 const ResendOtpSchema = z.object({
@@ -52,38 +60,55 @@ export async function POST(req: NextRequest) {
     let userName: string;
 
     if (purpose === "email_verification") {
-      // Must be authenticated
       const accessToken = await getAccessTokenFromCookies();
-      if (!accessToken) {
-        return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+      const payload = accessToken ? await verifyAccessToken(accessToken) : null;
+      let rawUser: VerificationUser | null = null;
+      let lookupError: unknown = null;
+
+      if (payload) {
+        const result = await supabase
+          .from("users")
+          .select("id, full_name, email, is_email_verified, is_active")
+          .eq("id", payload.sub)
+          .maybeSingle();
+        rawUser = result.data as unknown as VerificationUser | null;
+        lookupError = result.error;
+      } else if (email) {
+        // Registration normally sets an auth cookie, but email-based resend also
+        // supports browsers that don't retain that cookie. Keep responses generic
+        // so this endpoint can't be used to discover registered accounts.
+        const result = await supabase
+          .from("users")
+          .select("id, full_name, email, is_email_verified, is_active")
+          .eq("email", email)
+          .maybeSingle();
+        rawUser = result.data as unknown as VerificationUser | null;
+        lookupError = result.error;
+      } else {
+        return NextResponse.json({ error: "Email address is required." }, { status: 422 });
       }
 
-      const payload = await verifyAccessToken(accessToken);
-      if (!payload) {
-        return NextResponse.json(
-          { error: "Session expired. Please log in again." },
-          { status: 401 }
+      if (lookupError) {
+        console.error("[resend-otp] User lookup error:", lookupError);
+        return NextResponse.json({ error: "An error occurred. Please try again." }, { status: 500 });
+      }
+
+      const genericVerificationResponse = () =>
+        NextResponse.json(
+          { message: "If the account exists and still needs verification, a code has been sent. If you just registered, use the code already sent." },
+          { status: 200 }
         );
-      }
 
-      const { data: rawUser, error } = await supabase
-        .from("users")
-        .select("id, full_name, email, is_email_verified, is_active")
-        .eq("id", payload.sub)
-        .single();
+      if (!rawUser) return genericVerificationResponse();
 
-      if (error || !rawUser) {
-        return NextResponse.json({ error: "User not found." }, { status: 404 });
-      }
-
-      const u = rawUser as { id: string; full_name: string; email: string; is_email_verified: boolean; is_active: boolean };
+      const u = rawUser;
 
       if (!u.is_active) {
-        return NextResponse.json({ error: "User not found." }, { status: 404 });
+        return genericVerificationResponse();
       }
 
       if (u.is_email_verified) {
-        return NextResponse.json({ error: "Email is already verified." }, { status: 400 });
+        return genericVerificationResponse();
       }
 
       userId = u.id;
@@ -129,12 +154,19 @@ export async function POST(req: NextRequest) {
       .select("created_at")
       .eq("user_id", userId)
       .eq("purpose", purpose as OtpPurpose)
+      .eq("used", false)
       .gt("created_at", cooldownThreshold)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
 
     if (recentOtp) {
+      if (purpose === "email_verification" && !(await getAccessTokenFromCookies())) {
+        return NextResponse.json(
+          { message: "If the account exists and still needs verification, a code has been sent. If you just registered, use the code already sent." },
+          { status: 200 }
+        );
+      }
       const r = recentOtp as { created_at: string };
       const secondsAgo = Math.floor((Date.now() - new Date(r.created_at).getTime()) / 1000);
       const waitSeconds = RESEND_COOLDOWN_SECONDS - secondsAgo;
@@ -174,12 +206,36 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    sendOtpEmail({
-      to: userEmail,
-      fullName: userName,
-      code: plainOtp,
-      purpose: purpose as OtpPurpose,
-    }).catch((err) => console.error("[resend-otp] Email error:", err));
+    try {
+      await sendOtpEmail({
+        to: userEmail,
+        fullName: userName,
+        code: plainOtp,
+        purpose: purpose as OtpPurpose,
+      });
+    } catch (err) {
+      console.error("[resend-otp] Email error:", err);
+      if (purpose === "password_reset") {
+        const { error: invalidateError } = await supabase
+          .from("otp_codes")
+          .update({ used: true })
+          .eq("user_id", userId)
+          .eq("purpose", purpose)
+          .eq("code", otpHash)
+          .eq("used", false);
+        if (invalidateError) {
+          console.error("[resend-otp] Failed to invalidate undelivered reset code:", invalidateError);
+        }
+        return NextResponse.json(
+          { message: "If that email is registered, a new code has been sent." },
+          { status: 200 }
+        );
+      }
+      return NextResponse.json(
+        { error: "We couldn't send the verification email. Check the email settings and try again." },
+        { status: 503 }
+      );
+    }
 
     return NextResponse.json(
       { message: "A new verification code has been sent to your email." },
