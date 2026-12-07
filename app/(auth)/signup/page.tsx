@@ -39,6 +39,12 @@ import { mockGoogleAuth } from '@/lib/mock-auth';
 
 const STORAGE_KEY = SIGNUP_STORAGE_KEY;
 
+function getSafeReturnTo(): string | null {
+  if (typeof window === 'undefined') return null;
+  const returnTo = new URLSearchParams(window.location.search).get('returnTo');
+  return returnTo?.startsWith('/') && !returnTo.startsWith('//') ? returnTo : null;
+}
+
 const ROLE_OPTIONS: {
   role: AccountRole;
   icon: typeof ShoppingBag;
@@ -152,7 +158,8 @@ export default function SignUpPage() {
 
   useEffect(() => {
     if (status !== 'authenticated' || !user) return;
-    router.replace(getDashboardPath(user.role));
+    const returnTo = getSafeReturnTo();
+    router.replace(user.role === 'owner' ? getDashboardPath(user.role) : returnTo ?? getDashboardPath(user.role));
   }, [status, user, router]);
 
   const goTo = (next: SignupStep) => {

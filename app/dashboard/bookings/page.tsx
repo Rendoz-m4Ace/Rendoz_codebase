@@ -216,9 +216,9 @@ export default function DashboardBookingsPage() {
           <p className="text-sm text-gray-400 mt-0.5">Track your rental bookings and payouts in one place.</p>
         </div>
         <div className="flex items-center gap-2 sm:gap-3">
-          <button className="flex items-center gap-2 h-10 px-4 rounded-full border border-gray-300 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors">
+          <Link href="/" className="flex items-center gap-2 h-10 px-4 rounded-full border border-gray-300 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors">
             <Zap className="h-4 w-4" /> Switch to Renting
-          </button>
+          </Link>
           <Link href="/dashboard/listings/new"
             className="flex items-center gap-2 h-10 px-4 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition-colors shadow-sm shadow-orange-200">
             <Plus className="h-4 w-4" /> List an Item

@@ -2,19 +2,37 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { ImageIcon, MapPin, X } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
 import type { PublicListing } from '@/lib/public-listings';
 
 const naira = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 });
 
 function ListingModal({ listing, onClose }: { listing: PublicListing; onClose: () => void }) {
   const [photo, setPhoto] = useState(0);
+  const { status } = useAuth();
+  const router = useRouter();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
+
+  /**
+   * Called when the Rentee clicks "Book this item".
+   * - If authenticated: proceeds to booking (booking flow TBD).
+   * - If not authenticated: redirects to sign-in with a returnTo param that
+   *   encodes the listing id so the user is brought back here after login.
+   */
+  const handleBooking = () => {
+    if (status === 'authenticated') return;
+    // Preserve the listing so the user returns to it after signing in.
+    const returnTo = `/?listing=${encodeURIComponent(listing.id)}`;
+    router.push(`/signin?returnTo=${encodeURIComponent(returnTo)}`);
+    onClose();
+  };
 
   return (
     <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center sm:p-6" onClick={onClose}>
@@ -59,12 +77,32 @@ function ListingModal({ listing, onClose }: { listing: PublicListing; onClose: (
             </p>
           )}
           <p className="mt-3 text-sm text-gray-600 leading-relaxed whitespace-pre-line">{listing.description}</p>
-          <div className="mt-5 rounded-xl bg-orange-50 border border-orange-200 px-4 py-3">
-            <p className="text-sm text-orange-800">
-              Online booking is launching soon.{' '}
-              <Link href="/signup" className="font-semibold underline underline-offset-2">Create an account</Link> to be first to book.
+
+          {/* ── Booking CTA ───────────────────────────────────────────────── */}
+          <button
+            type="button"
+            onClick={handleBooking}
+            disabled={status === 'authenticated'}
+            className={`mt-5 w-full h-12 rounded-xl text-sm font-semibold transition-colors ${
+              status === 'authenticated'
+                ? 'bg-gray-100 text-gray-500 cursor-not-allowed'
+                : 'bg-orange-500 hover:bg-orange-600 text-white'
+            }`}
+          >
+            {status === 'authenticated' ? 'Booking coming soon' : 'Sign in to book'}
+          </button>
+
+          {status !== 'authenticated' && (
+            <p className="mt-2 text-center text-xs text-gray-400">
+              Don&apos;t have an account?{' '}
+              <Link
+                href={`/signup?returnTo=${encodeURIComponent(`/?listing=${encodeURIComponent(listing.id)}`)}`}
+                className="font-semibold text-orange-500 underline underline-offset-2"
+              >
+                Create one free
+              </Link>
             </p>
-          </div>
+          )}
         </div>
       </div>
     </div>
@@ -90,6 +128,17 @@ export default function AvailableNow() {
       cancelled = true;
     };
   }, []);
+
+  // Auto-open the listing modal when the user returns from /signin with ?listing=<id>.
+  // This restores the product they were viewing before being redirected to log in.
+  useEffect(() => {
+    if (!listings) return;
+    const params = new URLSearchParams(window.location.search);
+    const listingId = params.get('listing');
+    if (!listingId) return;
+    const target = listings.find((l) => l.id === listingId);
+    if (target) setOpen(target);
+  }, [listings]);
 
   if (listings !== null && listings.length === 0) return null;
 

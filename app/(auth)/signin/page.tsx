@@ -14,6 +14,12 @@ import { authApi } from '@/lib/api-client';
 import { isValidEmail, isValidNgPhone, toLocalNgPhone } from '@/lib/validation';
 import { mockGoogleAuth } from '@/lib/mock-auth';
 
+function getSafeReturnTo(): string | null {
+  if (typeof window === 'undefined') return null;
+  const returnTo = new URLSearchParams(window.location.search).get('returnTo');
+  return returnTo?.startsWith('/') && !returnTo.startsWith('//') ? returnTo : null;
+}
+
 export default function SignInPage() {
   const router = useRouter();
   const [email, setEmail] = useState('');
@@ -39,7 +45,9 @@ export default function SignInPage() {
 
   useEffect(() => {
     if (status !== 'authenticated' || !user) return;
-    router.replace(getDashboardPath(user.role));
+    // Preserve returnTo for renters; owners always land in their dashboard.
+    const returnTo = getSafeReturnTo();
+    router.replace(user.role === 'owner' ? getDashboardPath(user.role) : returnTo ?? getDashboardPath(user.role));
   }, [status, user, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -57,7 +65,8 @@ export default function SignInPage() {
 
     const apiUser = result.data.user;
     if (!apiUser.is_email_verified) {
-      // Signed in but unverified: finish verification on the sign-up page
+      // Signed in but unverified: finish verification on the sign-up page.
+      // Carry returnTo through so the user lands in the right place after verifying.
       const [firstName = '', ...rest] = apiUser.full_name.split(' ');
       const resend = await authApi.resendEmailOtp(apiUser.email);
       const draft: SignupDraft = {
@@ -70,7 +79,9 @@ export default function SignInPage() {
         codeEmailed: resend.ok,
       };
       sessionStorage.setItem(SIGNUP_STORAGE_KEY, JSON.stringify(draft));
-      router.push('/signup');
+      const returnTo = getSafeReturnTo();
+      const signupHref = returnTo ? `/signup?returnTo=${encodeURIComponent(returnTo)}` : '/signup';
+      router.push(signupHref);
       return;
     }
     setSessionUser(apiUser);
