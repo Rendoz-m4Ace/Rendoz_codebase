@@ -27,16 +27,11 @@ function ListingModal({ listing, onClose }: { listing: PublicListing; onClose: (
    *   encodes the listing id so the user is brought back here after login.
    */
   const handleBooking = () => {
-    if (status === 'authenticated') {
-      // Booking flow not yet implemented — this is the hook point.
-      // Replace with router.push(`/book/${listing.id}`) when the booking page exists.
-      alert(`Booking for "${listing.title}" will be available soon!`);
-    } else {
-      // Preserve the listing so the user returns to it after signing in.
-      const returnTo = `/?listing=${encodeURIComponent(listing.id)}`;
-      router.push(`/signin?returnTo=${encodeURIComponent(returnTo)}`);
-      onClose();
-    }
+    if (status === 'authenticated') return;
+    // Preserve the listing so the user returns to it after signing in.
+    const returnTo = `/?listing=${encodeURIComponent(listing.id)}`;
+    router.push(`/signin?returnTo=${encodeURIComponent(returnTo)}`);
+    onClose();
   };
 
   return (
@@ -87,9 +82,14 @@ function ListingModal({ listing, onClose }: { listing: PublicListing; onClose: (
           <button
             type="button"
             onClick={handleBooking}
-            className="mt-5 w-full h-12 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition-colors"
+            disabled={status === 'authenticated'}
+            className={`mt-5 w-full h-12 rounded-xl text-sm font-semibold transition-colors ${
+              status === 'authenticated'
+                ? 'bg-gray-100 text-gray-500 cursor-not-allowed'
+                : 'bg-orange-500 hover:bg-orange-600 text-white'
+            }`}
           >
-            {status === 'authenticated' ? 'Book this item' : 'Sign in to book'}
+            {status === 'authenticated' ? 'Booking coming soon' : 'Sign in to book'}
           </button>
 
           {status !== 'authenticated' && (

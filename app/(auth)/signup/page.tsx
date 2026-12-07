@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   ArrowRight,
@@ -37,6 +37,12 @@ import { authApi } from '@/lib/api-client';
 import { mockGoogleAuth } from '@/lib/mock-auth';
 
 const STORAGE_KEY = SIGNUP_STORAGE_KEY;
+
+function getSafeReturnTo(): string | null {
+  if (typeof window === 'undefined') return null;
+  const returnTo = new URLSearchParams(window.location.search).get('returnTo');
+  return returnTo?.startsWith('/') && !returnTo.startsWith('//') ? returnTo : null;
+}
 
 const ROLE_OPTIONS: {
   role: AccountRole;
@@ -96,7 +102,6 @@ function stepLabel(step: SignupStep): string {
 
 export default function SignUpPage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const { user, setSessionUser, status } = useAuth();
 
   const [step, setStep] = useState<SignupStep>('role');
@@ -152,7 +157,7 @@ export default function SignUpPage() {
   useEffect(() => {
     if (status !== 'authenticated') return;
 
-    const returnTo = searchParams.get('returnTo');
+    const returnTo = getSafeReturnTo();
 
     if (user?.role === 'owner') {
       // Owners always land on the dashboard.
@@ -160,12 +165,11 @@ export default function SignUpPage() {
       // listing pages until the owner finishes setup — no hard redirect needed.
       router.push('/dashboard');
     } else if (returnTo) {
-      const isSafeRelative = returnTo.startsWith('/') && !returnTo.startsWith('//');
-      router.push(isSafeRelative ? returnTo : '/');
+      router.push(returnTo);
     } else {
       router.push('/');
     }
-  }, [status, user, router, searchParams]);
+  }, [status, user, router]);
 
   const goTo = (next: SignupStep) => {
     setError('');

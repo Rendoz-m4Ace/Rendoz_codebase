@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import AuthShell from '@/component/auth/AuthShell';
 import PrimaryButton from '@/component/auth/PrimaryButton';
@@ -13,9 +13,14 @@ import { authApi } from '@/lib/api-client';
 import { isValidEmail, isValidNgPhone, toLocalNgPhone } from '@/lib/validation';
 import { mockGoogleAuth } from '@/lib/mock-auth';
 
+function getSafeReturnTo(): string | null {
+  if (typeof window === 'undefined') return null;
+  const returnTo = new URLSearchParams(window.location.search).get('returnTo');
+  return returnTo?.startsWith('/') && !returnTo.startsWith('//') ? returnTo : null;
+}
+
 export default function SignInPage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -30,18 +35,16 @@ export default function SignInPage() {
     // If a returnTo destination was passed (e.g. from a product modal), honour it for renters.
     // Owners always land on the dashboard regardless of returnTo, because
     // their primary goal after login is to manage listings, not browse.
-    const returnTo = searchParams.get('returnTo');
+    const returnTo = getSafeReturnTo();
 
     if (user?.role === 'owner') {
       router.push('/dashboard');
     } else if (returnTo) {
-      // Validate: only allow same-origin relative paths to prevent open-redirect attacks.
-      const isSafeRelative = returnTo.startsWith('/') && !returnTo.startsWith('//');
-      router.push(isSafeRelative ? returnTo : '/');
+      router.push(returnTo);
     } else {
       router.push('/');
     }
-  }, [status, user, router, searchParams]);
+  }, [status, user, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,7 +74,7 @@ export default function SignInPage() {
       };
       sessionStorage.setItem(SIGNUP_STORAGE_KEY, JSON.stringify(draft));
       await authApi.resendEmailOtp();
-      const returnTo = searchParams.get('returnTo');
+      const returnTo = getSafeReturnTo();
       const signupHref = returnTo ? `/signup?returnTo=${encodeURIComponent(returnTo)}` : '/signup';
       router.push(signupHref);
       return;
