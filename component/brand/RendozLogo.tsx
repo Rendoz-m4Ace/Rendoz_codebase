@@ -1,38 +1,46 @@
 import Link from 'next/link';
 import Image from 'next/image';
 
+/**
+ * on-dark  → white text logo  → used on dark navy / dark backgrounds
+ * on-light → navy text logo   → used on white / light backgrounds
+ */
 type LogoVariant = 'on-dark' | 'on-light';
 
 interface RendozLogoProps {
   href?: string;
   variant?: LogoVariant;
   className?: string;
+  /** Override rendered width in px (height scales proportionally). Default: 120 */
+  width?: number;
 }
 
 export default function RendozLogo({
   href = '/',
   variant = 'on-light',
   className = '',
+  width = 120,
 }: RendozLogoProps) {
-  const mark =  (
+  // Dark background  → white-text logo
+  // Light background → navy-text logo
+  const src = variant === 'on-dark'
+    ? '/logo on navy.png'
+    : '/logo on light.png';
+
+  // Keep the original aspect ratio (the images are wider than tall)
+  const height = Math.round(width * 0.29);
+
+  const mark = (
     <div className={`inline-flex items-center ${className}`}>
       <Image
-        src="/images/logo.png"
-        alt="Rendoz logo"
-        width={160}
-        height={42}
-        // className='h-8 w-auto object-contain'
+        src={src}
+        alt="Rendoz"
+        width={width}
+        height={height}
+        className="object-contain"
         priority
       />
     </div>
-
-  // const mark = (
-  //   <span className={`inline-flex items-baseline leading-none ${className}`}>
-  //     <span className="font-extrabold italic text-[28px] sm:text-[32px] text-orange-500">R</span>
-  //     <span className={`font-bold text-[20px] sm:text-[22px] tracking-tight ${endozClass}`}>
-  //       endoz
-  //     </span>
-  //   </span>
   );
 
   if (!href) return mark;

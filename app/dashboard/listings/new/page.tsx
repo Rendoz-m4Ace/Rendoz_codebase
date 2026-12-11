@@ -7,7 +7,8 @@ import {
   ArrowLeft, Camera, Video, FileText, Image as ImageIcon,
 } from 'lucide-react';
 import { listingsApi, type NewListingInput } from '@/lib/api-client';
-import type { ListingStatus } from '@/lib/listings';
+import type { Listing, ListingStatus } from '@/lib/listings';
+import ListingStatusModal from '@/component/dashboard/listings/ListingStatusModal';
 
 /* ═══════════════════════════════════════════════════════
    STATIC DATA
@@ -886,8 +887,9 @@ export default function NewListingPage() {
   const [step, setStep]           = useState(1);
   const [draft, setDraft]         = useState<ListingDraft>(EMPTY);
   const [saving, setSaving]       = useState(false);
-  // The saved listing's status decides the success message (live vs. awaiting review)
-  const [submitted, setSubmitted] = useState<ListingStatus | null>(null);
+  // The saved listing is kept so the status modal can display its details
+  const [submitted, setSubmitted]       = useState<ListingStatus | null>(null);
+  const [savedListing, setSavedListing] = useState<Listing | null>(null);
   const [uploading, setUploading] = useState(0);
   const [saveError, setSaveError] = useState('');
   const [draftSaved, setDraftSaved] = useState(false);
@@ -912,7 +914,10 @@ export default function NewListingPage() {
       return;
     }
     if (action === 'draft') setDraftSaved(true);
-    else setSubmitted(result.data.listing.status);
+    else {
+      setSavedListing(result.data.listing);
+      setSubmitted(result.data.listing.status);
+    }
   };
 
   const scrollTop = () => {
@@ -933,40 +938,27 @@ export default function NewListingPage() {
     step === 2 ? 'Continue to Pricing' :
     'Publish Listing';
 
-  /* ── Success ── */
-  if (submitted) {
+  /* ── Success modal ── */
+  if (submitted && savedListing) {
+    const modalState = submitted === 'active' ? 'active' : 'pending_review';
     return (
-      <div className="max-w-lg mx-auto flex flex-col items-center text-center py-16 px-4">
-        <div className="h-20 w-20 rounded-full bg-emerald-100 flex items-center justify-center mb-6">
-          <CheckCircle2 className="h-10 w-10 text-emerald-500" />
-        </div>
-        {submitted === 'active' ? (
-          <>
-            <h2 className="text-2xl font-extrabold text-gray-900">Your listing is live!</h2>
-            <p className="text-sm text-gray-500 mt-2 max-w-sm leading-relaxed">
-              <strong>{draft.name}</strong> is published and visible to renters.
-            </p>
-          </>
-        ) : (
-          <>
-            <h2 className="text-2xl font-extrabold text-gray-900">Listing submitted!</h2>
-            <p className="text-sm text-gray-500 mt-2 max-w-sm leading-relaxed">
-              Your listing for <strong>{draft.name}</strong> has been submitted for review.
-              Most listings are approved within 24 hours. We&apos;ll notify you by email and SMS.
-            </p>
-          </>
-        )}
-        <div className="mt-8 flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
-          <Link href="/dashboard/listings"
-            className="flex-1 sm:flex-none inline-flex items-center justify-center h-11 px-6 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition-colors">
-            View My Listings
-          </Link>
-          <button onClick={() => { setDraft(EMPTY); setStep(1); setSubmitted(null); }}
-            className="flex-1 sm:flex-none h-11 px-6 rounded-full border border-gray-300 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors">
-            Create Another
-          </button>
-        </div>
-      </div>
+      <>
+        {/* Dim background — modal sits on top of the (now empty) wizard page */}
+        <div className="min-h-screen bg-[#EEEEF8]" />
+        <ListingStatusModal
+          state={modalState}
+          listing={{
+            id: savedListing.id,
+            title: savedListing.title,
+            category: savedListing.category,
+            pricePerDay: savedListing.pricing.daily,
+            photos: savedListing.photos,
+          }}
+          submittedAt={new Date()}
+          onClose={() => { setDraft(EMPTY); setStep(1); setSubmitted(null); setSavedListing(null); }}
+          onEdit={() => { setSubmitted(null); setSavedListing(null); }}
+        />
+      </>
     );
   }
 
