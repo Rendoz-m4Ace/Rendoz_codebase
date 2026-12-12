@@ -3,8 +3,8 @@
 // ─── NinModal ─────────────────────────────────────────────────────────────────
 // 3-step flow:
 //   Step 1 — Enter 11-digit NIN → "Verify Identity"
-//   Step 2 — Verifying… (spinner + mock API call)
-//   Step 3 — Confirmation: matched NIN details with name, DOB, gender
+//   Step 2 — Verifying… (demo preview only; no live identity provider is connected)
+//   Step 3 — Confirmation: demo preview and NIN submission notice
 // Self-contained; only talks to parent via onSave / onClose.
 
 import { useState, useEffect } from 'react';
@@ -13,7 +13,7 @@ import ModalShell from './ModalShell';
 
 interface NinModalProps {
   accountFullName: string;
-  onSave: (nin: string) => void;
+  onSave: (nin: string) => Promise<void> | void;
   onClose: () => void;
 }
 
@@ -45,9 +45,7 @@ async function mockNimcLookup(nin: string, accountFullName: string): Promise<Nim
   const last  = parts[parts.length - 1] ?? 'Okafor';
   const mid   = parts.length > 2 ? parts[1] : 'Chidimma';
 
-  // Deliberately mismatch if NIN starts with 0 (for demo purposes)
-  const matchStatus: NimcRecord['matchStatus'] =
-    nin.startsWith('0') ? 'mismatch' : 'matched';
+  const matchStatus: NimcRecord['matchStatus'] = 'matched';
 
   return {
     firstName:   first.toUpperCase(),
@@ -206,10 +204,11 @@ function VerifyingStep() {
 
 // ─── Step 3: Confirmation ─────────────────────────────────────────────────────
 function ConfirmationStep({
-  record, nin, onConfirm, onRetry, onClose,
+  record, onConfirm, onRetry, onClose, saving, error,
 }: {
-  record: NimcRecord; nin: string;
+  record: NimcRecord;
   onConfirm: () => void; onRetry: () => void; onClose: () => void;
+  saving: boolean; error: string;
 }) {
   const matched = record.matchStatus === 'matched';
 
@@ -224,12 +223,12 @@ function ConfirmationStep({
         </div>
         <div>
           <h2 className="text-lg font-bold text-gray-900">
-            {matched ? 'Identity Confirmed' : 'Name Mismatch Detected'}
+            {matched ? 'Demo Preview' : 'Demo Name Mismatch'}
           </h2>
           <p className="text-sm text-gray-500 mt-0.5">
             {matched
-              ? 'Your NIN details have been retrieved. Confirm they match your Rendoz account to continue.'
-              : 'The name on your NIN does not match your Rendoz account name. Please check your details.'}
+              ? 'This is sample data generated for the demo. No NIMC or Monnify lookup has taken place.'
+              : 'This demo preview shows a mismatch. It is not a result from NIMC or Monnify.'}
           </p>
         </div>
       </div>
@@ -238,7 +237,7 @@ function ConfirmationStep({
       <div className={`rounded-2xl border px-4 py-4 mb-4 ${matched ? 'border-green-200 bg-green-50' : 'border-red-200 bg-red-50'}`}>
         <div className="flex items-center justify-between mb-3">
           <p className="text-xs font-bold uppercase tracking-wider text-gray-500">
-            NIMC Record Retrieved
+            Demo Sample Record — Not From NIMC
           </p>
           <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wide ${
             matched ? 'bg-green-600 text-white' : 'bg-red-500 text-white'
@@ -271,7 +270,7 @@ function ConfirmationStep({
           <CheckCircle2 size={15} className="text-green-500 mt-0.5 shrink-0" />
           <p className="text-xs text-green-700 font-medium">
             <span className="font-bold">Name matched.</span> Your account name matches the first or last name on your NIN record.
-            Clicking "Confirm &amp; Verify" will mark your identity as verified.
+            Submitting saves your NIN for verification review. Your account remains pending until a real verification check is connected.
           </p>
         </div>
       ) : (
@@ -289,12 +288,12 @@ function ConfirmationStep({
       <div className="rounded-2xl border border-orange-200 bg-orange-50 px-4 py-3 flex items-start gap-3 mb-6">
         <Lock size={15} className="text-orange-500 mt-0.5 shrink-0" />
         <p className="text-xs text-orange-700">
-          <span className="font-semibold">Data secured:</span> Your full NIN is never stored.
-          Only the verification result is saved to your profile.
+          <span className="font-semibold">Privacy:</span> Your NIN is submitted to Rendoz and stored for verification review. It is not shown publicly.
         </p>
       </div>
 
       {/* Footer */}
+      {error && <p role="alert" className="text-sm text-red-600 mb-3">{error}</p>}
       <div className="flex items-center justify-between gap-3">
         <button
           type="button"
@@ -307,9 +306,10 @@ function ConfirmationStep({
           <button
             type="button"
             onClick={onConfirm}
-            className="min-h-11 px-6 rounded-full bg-green-600 hover:bg-green-700 text-white text-sm font-bold flex items-center gap-2 transition-colors"
+            disabled={saving}
+            className="min-h-11 px-6 rounded-full bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white text-sm font-bold flex items-center gap-2 transition-colors"
           >
-            <CheckCircle2 size={15} /> Confirm &amp; Verify
+            <CheckCircle2 size={15} /> {saving ? 'Saving…' : 'Submit NIN for Review'}
           </button>
         ) : (
           <button
@@ -332,6 +332,8 @@ export default function NinModal({ accountFullName, onSave, onClose }: NinModalP
   const [step, setStep]       = useState<Step>('enter');
   const [nin, setNin]         = useState('');
   const [record, setRecord]   = useState<NimcRecord | null>(null);
+  const [saving, setSaving]   = useState(false);
+  const [error, setError]     = useState('');
 
   const handleSubmit = async () => {
     setStep('verifying');
@@ -340,9 +342,17 @@ export default function NinModal({ accountFullName, onSave, onClose }: NinModalP
     setStep('confirm');
   };
 
-  const handleConfirm = () => {
-    onSave(nin);
-    onClose();
+  const handleConfirm = async () => {
+    setSaving(true);
+    setError('');
+    try {
+      await onSave(nin);
+      onClose();
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Could not save your NIN. Please try again.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleRetry = () => {
@@ -366,10 +376,11 @@ export default function NinModal({ accountFullName, onSave, onClose }: NinModalP
       {step === 'confirm' && record && (
         <ConfirmationStep
           record={record}
-          nin={nin}
           onConfirm={handleConfirm}
           onRetry={handleRetry}
           onClose={onClose}
+          saving={saving}
+          error={error}
         />
       )}
     </ModalShell>

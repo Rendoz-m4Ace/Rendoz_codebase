@@ -84,17 +84,9 @@ export async function POST(req: NextRequest) {
 
     const user = rawUser as unknown as DbUser;
 
-    // Already an owner — idempotent
-    if (user.role.includes("owner")) {
-      return NextResponse.json(
-        { message: "You are already registered as an owner.", user: sanitizeUser(user) },
-        { status: 200 }
-      );
-    }
-
     // Build update payload
     const updateData: Record<string, unknown> = {
-      role: [...user.role, "owner"],
+      role: user.role.includes("owner") ? user.role : [...user.role, "owner"],
     };
 
     if (nin) {

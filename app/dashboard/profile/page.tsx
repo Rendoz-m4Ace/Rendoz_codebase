@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef } from 'react';
 import Link from 'next/link';
 import {
   User, MapPin, Calendar, Mail, Phone, CheckCircle2, CreditCard,
@@ -18,6 +18,7 @@ import {
   type ProfileData,
 } from '@/component/dashboard/profile/types';
 import { useAuth } from '@/context/AuthContext';
+import { authApi } from '@/lib/api-client';
 
 /* ═══════════════════════════════════════════════════════
    Active modal union type
@@ -200,7 +201,7 @@ function ContactRow({ icon: Icon, label, badge, value, actionLabel, onAction }: 
    Main Page
 ═══════════════════════════════════════════════════════ */
 export default function DashboardProfilePage() {
-  const { user, markProfileComplete } = useAuth();
+  const { user, refreshUser } = useAuth();
 
   /* Use auth name/email, fall back to display values */
   const [fullName, setFullName] = useState(user?.name ?? 'Amara Okafor');
@@ -215,8 +216,16 @@ export default function DashboardProfilePage() {
   }));
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
 
-  const patch = (p: Partial<ProfileData>) =>
-    setProfile((prev) => ({ ...prev, ...p }));
+  const patch = async (p: Partial<ProfileData>) => {
+    const next = { ...profile, ...p };
+    setProfile(next);
+    const result = await authApi.saveOwnerProfile(next);
+    if (!result.ok) {
+      console.error('[owner-profile] Save failed:', result.error);
+      return;
+    }
+    await refreshUser();
+  };
 
   /* ── Progress ── */
   const steps = [
@@ -234,11 +243,6 @@ export default function DashboardProfilePage() {
   const progressPercent = Math.round((completedCount / totalCount) * 100);
   const allComplete = completedCount === totalCount;
   const listingUnlocked = profile.ninVerified && !!profile.payoutBankName;
-
-  // Sync profile completion into AuthContext so the layout can gate listing creation
-  useEffect(() => {
-    if (allComplete) markProfileComplete();
-  }, [allComplete, markProfileComplete]);
 
   /* ── Masked account for display ── */
   const maskedAccount = profile.payoutAccountNumber
@@ -695,7 +699,12 @@ export default function DashboardProfilePage() {
       {activeModal === 'nin' && (
         <NinModal
           accountFullName={fullName}
-          onSave={() => patch({ ninVerified: true })}
+          onSave={async (nin) => {
+            const result = await authApi.becomeOwner({ nin });
+            if (!result.ok) throw new Error(result.error);
+            await patch({ ninVerified: false });
+            await refreshUser();
+          }}
           onClose={() => setActiveModal(null)}
         />
       )}

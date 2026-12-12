@@ -33,13 +33,10 @@ interface AuthContextValue {
   /** Re-read the session from the server (e.g. after a role change). */
   refreshUser: () => Promise<void>;
   logout: () => Promise<void>;
-  /** Call this from the profile page once the owner finishes all required steps */
-  markProfileComplete: () => void;
 }
 
 // Fallback for profiles completed in the browser before a save-profile API exists.
 // Keyed per user so accounts sharing a browser don't inherit each other's status.
-const profileCompleteKey = (userId: string) => `rendoz_profile_complete:${userId}`;
 const lastActivityKey = (userId: string) => `rendoz_last_activity:${userId}`;
 const logoutSignalKey = 'rendoz:logout-signal';
 const SESSION_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
@@ -60,12 +57,7 @@ export function toUser(api: ApiUser): User {
 }
 
 function isProfileComplete(user: User): boolean {
-  if (user.profileCompleted) return true;
-  try {
-    return localStorage.getItem(profileCompleteKey(user.id)) === 'true';
-  } catch {
-    return false;
-  }
+  return user.profileCompleted;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -238,19 +230,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [status, user?.id, logout]);
 
-  const markProfileComplete = useCallback(() => {
-    setProfileComplete(true);
-    if (!user) return;
-    try {
-      localStorage.setItem(profileCompleteKey(user.id), 'true');
-    } catch {
-      /* storage unavailable */
-    }
-  }, [user]);
-
   return (
     <AuthContext.Provider
-      value={{ user, status, profileComplete, setSessionUser, refreshUser, logout, markProfileComplete }}
+      value={{ user, status, profileComplete, setSessionUser, refreshUser, logout }}
     >
       {children}
     </AuthContext.Provider>
