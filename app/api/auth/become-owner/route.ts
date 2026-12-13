@@ -149,9 +149,9 @@ export async function POST(req: NextRequest) {
     return setAuthCookies(response, newAccess, newRefresh);
   } catch (err) {
     console.error("[become-owner] Unexpected error:", err);
-    if (err instanceof Error && err.message.includes("Monnify NIN verification is not configured")) {
+    if (err instanceof Error && err.message.startsWith("Monnify configuration:")) {
       return NextResponse.json(
-        { error: "NIN verification isn't configured yet. Add the Monnify API key and secret in the deployment settings." },
+        { error: err.message.replace("Monnify configuration: ", "") },
         { status: 503 }
       );
     }

@@ -16,14 +16,27 @@ export type NinVerificationResult =
   | { ok: false; reason: "mismatch" | "unavailable" };
 
 function getConfig() {
-  const apiKey = process.env.MONNIFY_API_KEY;
-  const secretKey = process.env.MONNIFY_SECRET_KEY;
-  const baseUrl = (process.env.MONNIFY_BASE_URL || "https://sandbox.monnify.com").replace(/\/$/, "");
-  if (!apiKey || !secretKey) throw new Error("Monnify NIN verification is not configured.");
-  if (baseUrl !== "https://sandbox.monnify.com" && baseUrl !== "https://api.monnify.com") {
-    throw new Error("MONNIFY_BASE_URL must be Monnify's sandbox or live API URL.");
+  const mode = process.env.MONNIFY_MODE || "development";
+  if (mode !== "development" && mode !== "production") {
+    throw new Error("Monnify configuration: MONNIFY_MODE must be development or production.");
   }
-  return { apiKey, secretKey, baseUrl };
+
+  const apiKey = mode === "production"
+    ? process.env.MONNIFY_LIVE_API_KEY || process.env.MONNIFY_API_KEY
+    : process.env.MONNIFY_TEST_API_KEY || process.env.MONNIFY_API_KEY;
+  const secretKey = mode === "production"
+    ? process.env.MONNIFY_LIVE_SECRET_KEY || process.env.MONNIFY_SECRET_KEY
+    : process.env.MONNIFY_TEST_SECRET_KEY || process.env.MONNIFY_SECRET_KEY;
+  if (!apiKey || !secretKey) {
+    const prefix = mode === "production" ? "MONNIFY_LIVE" : "MONNIFY_TEST";
+    throw new Error(`Monnify configuration: Add ${prefix}_API_KEY and ${prefix}_SECRET_KEY for ${mode} mode.`);
+  }
+
+  return {
+    apiKey,
+    secretKey,
+    baseUrl: mode === "production" ? "https://api.monnify.com" : "https://sandbox.monnify.com",
+  };
 }
 
 function normalizeName(value: string | undefined): string {
@@ -66,7 +79,7 @@ export async function verifyMonnifyNin(nin: string, fullName: string): Promise<N
       ? { ok: true }
       : { ok: false, reason: "mismatch" };
   } catch (error) {
-    if (error instanceof Error && error.message.includes("Monnify NIN verification is not configured")) throw error;
+    if (error instanceof Error && error.message.startsWith("Monnify configuration:")) throw error;
     return { ok: false, reason: "unavailable" };
   }
 }
