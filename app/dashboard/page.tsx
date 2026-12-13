@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import {
-  Plus, CheckCircle2, Clock, Calendar, Wallet, Package,
+  CheckCircle2, Clock, Calendar, Wallet, Package,
   Image as ImageIcon, Edit3, ChevronRight, MessageSquare,
   AlertCircle, TrendingUp, Settings,
 } from 'lucide-react';
@@ -298,20 +298,6 @@ export default function DashboardOverviewPage() {
           <h1 className="text-xl sm:text-2xl font-extrabold text-gray-900">
             Welcome, {firstName}
           </h1>
-        </div>
-        <div className="flex items-center gap-2 sm:gap-3">
-          <Link
-            href="/"
-            className="min-h-10 px-4 rounded-full border border-orange-400 text-orange-500 text-sm font-semibold hover:bg-orange-50 transition-colors"
-          >
-            Switch to Renting
-          </Link>
-          <Link
-            href="/dashboard/listings/new"
-            className="flex items-center gap-1.5 min-h-10 px-4 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition-colors"
-          >
-            <Plus size={14} /> Create Listing
-          </Link>
         </div>
       </div>
 
