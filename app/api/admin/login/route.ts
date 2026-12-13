@@ -45,8 +45,17 @@ export async function POST(request: NextRequest) {
     return response;
   } catch (error) {
     console.error('Admin login error:', error);
+    if (error instanceof Error && error.message.includes('Missing Upstash Redis env')) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Admin session storage is not configured. Add UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN in Vercel.',
+        },
+        { status: 503 }
+      );
+    }
     return NextResponse.json(
-      { success: false, message: 'An error occurred' },
+      { success: false, message: 'Could not create an admin session. Check the Redis connection and Vercel function logs.' },
       { status: 500 }
     );
   }
