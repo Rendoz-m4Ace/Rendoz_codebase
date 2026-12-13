@@ -428,7 +428,12 @@ function ListingCard({ listing }: { listing: Listing }) {
         )}
         {status === 'draft' && (
           <>
-            <ActionBtn icon={Edit2} label="Continue Editing" />
+            <Link
+              href={`/dashboard/listings/new?id=${encodeURIComponent(listing.id)}`}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold h-8 px-3 rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50 transition-colors"
+            >
+              <Edit2 className="h-3.5 w-3.5" /> Continue Editing
+            </Link>
             <ActionBtn icon={Trash2} label="Delete" danger />
           </>
         )}

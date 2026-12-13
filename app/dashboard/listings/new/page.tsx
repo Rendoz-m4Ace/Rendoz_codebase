@@ -2,12 +2,13 @@
 
 import { useState, useRef, useCallback, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   X, ChevronDown, Upload, Plus, Trash2, CheckCircle2, Info,
   ArrowLeft, Camera, Video, FileText, Image as ImageIcon,
 } from 'lucide-react';
 import { listingsApi, type NewListingInput } from '@/lib/api-client';
-import type { ListingStatus } from '@/lib/listings';
+import type { Listing, ListingStatus } from '@/lib/listings';
 
 /* ═══════════════════════════════════════════════════════
    STATIC DATA
@@ -879,18 +880,68 @@ function toListingInput(draft: ListingDraft, action: 'draft' | 'submit'): NewLis
   };
 }
 
+function toListingDraft(listing: Listing): ListingDraft {
+  return {
+    ...EMPTY,
+    name: listing.title,
+    category: listing.category,
+    subcategory: listing.subcategory,
+    description: listing.description,
+    brand: listing.details.brand,
+    model: listing.details.model,
+    condition: CONDITIONS.find((condition) => condition === listing.details.condition) ?? '',
+    size: listing.details.size,
+    quantity: listing.details.quantity == null ? '' : String(listing.details.quantity),
+    photos: listing.photos,
+    hourlyEnabled: listing.pricing.hourly != null,
+    hourlyPrice: listing.pricing.hourly == null ? '' : String(listing.pricing.hourly),
+    dailyPrice: listing.pricing.daily == null ? '' : String(listing.pricing.daily),
+    weeklyPrice: listing.pricing.weekly == null ? '' : String(listing.pricing.weekly),
+    securityDeposit: listing.pricing.securityDeposit == null ? '' : String(listing.pricing.securityDeposit),
+    unavailableDates: new Set(listing.unavailableDates),
+  };
+}
+
 /* ═══════════════════════════════════════════════════════
    MAIN PAGE
 ═══════════════════════════════════════════════════════ */
 export default function NewListingPage() {
+  const router = useRouter();
   const [step, setStep]           = useState(1);
   const [draft, setDraft]         = useState<ListingDraft>(EMPTY);
+  const [listingId, setListingId] = useState<string | null>(null);
   const [saving, setSaving]       = useState(false);
+  const [loadingListing, setLoadingListing] = useState(false);
   // The saved listing's status decides the success message (live vs. awaiting review)
   const [submitted, setSubmitted] = useState<ListingStatus | null>(null);
   const [uploading, setUploading] = useState(0);
   const [saveError, setSaveError] = useState('');
   const [draftSaved, setDraftSaved] = useState(false);
+
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('id');
+    if (!id) return;
+    let cancelled = false;
+    setLoadingListing(true);
+    listingsApi.mine().then((result) => {
+      if (cancelled) return;
+      if (!result.ok) {
+        setSaveError(result.error);
+        return;
+      }
+      const listing = result.data.listings.find((item) => item.id === id && item.status === 'draft');
+      if (!listing) {
+        setSaveError('That saved draft could not be found. Return to your listings and try again.');
+        return;
+      }
+      setListingId(listing.id);
+      setDraft(toListingDraft(listing));
+      setDraftSaved(true);
+    }).finally(() => {
+      if (!cancelled) setLoadingListing(false);
+    });
+    return () => { cancelled = true; };
+  }, []);
 
   const update = useCallback((patch: Partial<ListingDraft>) => {
     setDraft((prev) => ({ ...prev, ...patch }));
@@ -900,19 +951,29 @@ export default function NewListingPage() {
   // Functional update so photos finishing at the same time don't overwrite each other
   const addPhoto = useCallback((url: string) => {
     setDraft((prev) => ({ ...prev, photos: [...prev.photos, url].slice(0, SLOT_COUNT) }));
+    setDraftSaved(false);
   }, []);
 
   const save = async (action: 'draft' | 'submit') => {
     setSaveError('');
     setSaving(true);
-    const result = await listingsApi.create(toListingInput(draft, action));
+    const input = toListingInput(draft, action);
+    const result = listingId
+      ? await listingsApi.update(listingId, input)
+      : await listingsApi.create(input);
     setSaving(false);
     if (!result.ok) {
       setSaveError(result.error);
       return;
     }
-    if (action === 'draft') setDraftSaved(true);
-    else setSubmitted(result.data.listing.status);
+    if (action === 'draft') {
+      setDraftSaved(true);
+      if (!listingId) {
+        const newId = result.data.listing.id;
+        setListingId(newId);
+        router.replace(`/dashboard/listings/new?id=${encodeURIComponent(newId)}`);
+      }
+    } else setSubmitted(result.data.listing.status);
   };
 
   const scrollTop = () => {
@@ -932,6 +993,10 @@ export default function NewListingPage() {
     step === 1 ? 'Continue to Photos' :
     step === 2 ? 'Continue to Pricing' :
     'Publish Listing';
+
+  if (loadingListing) {
+    return <div className="py-16 text-center text-sm text-gray-500">Loading saved draft…</div>;
+  }
 
   /* ── Success ── */
   if (submitted) {

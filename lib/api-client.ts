@@ -72,6 +72,12 @@ export const listingsApi = {
 
   create: (input: NewListingInput) => post<{ listing: Listing }>('/api/listings', input),
 
+  update: (id: string, input: NewListingInput) =>
+    request<{ listing: Listing }>('/api/listings', {
+      method: 'PATCH',
+      body: JSON.stringify({ id, ...input }),
+    }),
+
   /** Uploads one photo; resolves to its public URL. Sent as multipart, so it skips the JSON helper. */
   async uploadPhoto(file: File): Promise<ApiResult<{ url: string }>> {
     const form = new FormData();

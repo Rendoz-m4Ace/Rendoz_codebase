@@ -289,9 +289,9 @@ export default function DashboardProfilePage() {
               {completedCount} of {totalCount} completed
             </p>
             {allComplete && (
-              <button className="flex items-center gap-2 rounded-full bg-white text-emerald-700 font-semibold text-sm px-4 py-2 hover:bg-emerald-50 transition-colors whitespace-nowrap">
+              <Link href="/dashboard/listings/new" className="flex items-center gap-2 rounded-full bg-white text-emerald-700 font-semibold text-sm px-4 py-2 hover:bg-emerald-50 transition-colors whitespace-nowrap">
                 <Plus className="h-4 w-4" /> Create Listing
-              </button>
+              </Link>
             )}
           </div>
         </div>

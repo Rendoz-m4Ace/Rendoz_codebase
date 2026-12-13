@@ -39,6 +39,7 @@ const ListingInput = z.object({
     .default({ hourly: null, daily: null, weekly: null, securityDeposit: null }),
   unavailableDates: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).max(366).default([]),
 });
+const ListingUpdateInput = ListingInput.extend({ id: z.string().min(1).max(100) });
 
 /** Extra rules a listing must meet before it can be submitted (drafts can be incomplete). */
 function submitProblem(input: z.infer<typeof ListingInput>): string | null {
@@ -151,5 +152,75 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     console.error("[listings] Unexpected error:", err);
     return NextResponse.json({ error: "An unexpected error occurred. Please try again." }, { status: 500 });
+  }
+}
+
+/** Update one of the signed-in owner's saved drafts and optionally submit it. */
+export async function PATCH(req: NextRequest) {
+  try {
+    const session = await getSessionUser();
+    if (!session.ok) return NextResponse.json({ error: session.error }, { status: session.status });
+    const user = session.user;
+    if (!user.role.includes("owner")) {
+      return NextResponse.json({ error: "Switch to an owner account to list items." }, { status: 403 });
+    }
+
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+    }
+    const parsed = ListingUpdateInput.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 422 });
+    }
+    const { id, ...input } = parsed.data;
+
+    const supabase = getSupabase();
+    const ownPhotoPrefix = supabase.storage.from(LISTING_PHOTO_BUCKET)
+      .getPublicUrl(`${user.id}/`).data.publicUrl;
+    if (input.photos.some((url) => !url.startsWith(ownPhotoPrefix))) {
+      return NextResponse.json({ error: "One of the photos wasn't uploaded from your account." }, { status: 422 });
+    }
+
+    let status: ListingStatus = "draft";
+    if (input.action === "submit") {
+      const problem = submitProblem(input);
+      if (problem) return NextResponse.json({ error: problem }, { status: 422 });
+      const autoApproved = isAutoApproved(user.email);
+      if (!user.profile_completed && !autoApproved) {
+        return NextResponse.json(
+          { error: "Complete your owner profile before submitting a listing." },
+          { status: 403 },
+        );
+      }
+      status = autoApproved ? "active" : "pending_review";
+    }
+
+    const { data, error } = await supabase.from("listings").update({
+      vertical: input.category,
+      sub_vertical: input.subcategory ? [input.subcategory] : [],
+      booking_type: input.pricing.hourly ? "hourly" : "daily",
+      status,
+      title: input.title,
+      description: input.description,
+      location: { label: user.location ?? "" },
+      pricing: input.pricing,
+      features: { ...input.details, unavailable_dates: input.unavailableDates },
+      media: input.photos,
+      rejection_reason: null,
+    }).eq("id", id).eq("host_id", user.id).eq("status", "draft")
+      .select(LISTING_COLUMNS).single();
+
+    if (error || !data) {
+      if (error?.code !== "PGRST116") console.error("[listings] Draft update error:", error);
+      return NextResponse.json({ error: "Draft not found. Refresh your listings and try again." }, { status: 404 });
+    }
+
+    return NextResponse.json({ listing: toListing(data as unknown as DbListing) }, { status: 200 });
+  } catch (err) {
+    console.error("[listings] Draft update unexpected error:", err);
+    return NextResponse.json({ error: "Couldn't update your draft. Please try again." }, { status: 500 });
   }
 }
