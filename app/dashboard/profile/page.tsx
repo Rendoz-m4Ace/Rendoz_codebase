@@ -236,8 +236,8 @@ export default function DashboardProfilePage() {
     !!profile.locationLabel,                          // location
     !!profile.photoUrl,                               // photo
     profile.ninVerified,                              // NIN
-    !!profile.payoutBankName,                         // payout
-    profile.ninVerified && !!profile.payoutBankName,  // first listing
+    !!profile.payoutBankName && !!profile.payoutAccountNumber, // payout
+    profile.ninVerified && !!profile.payoutBankName && !!profile.payoutAccountNumber, // first listing
   ];
   const completedCount = steps.filter(Boolean).length;
   const totalCount = steps.length;
