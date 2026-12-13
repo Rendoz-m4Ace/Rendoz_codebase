@@ -19,6 +19,7 @@ import {
 } from '@/component/dashboard/profile/types';
 import { useAuth } from '@/context/AuthContext';
 import { authApi } from '@/lib/api-client';
+import { useRouter } from 'next/navigation';
 
 /* ═══════════════════════════════════════════════════════
    Active modal union type
@@ -202,6 +203,7 @@ function ContactRow({ icon: Icon, label, badge, value, actionLabel, onAction }: 
 ═══════════════════════════════════════════════════════ */
 export default function DashboardProfilePage() {
   const { user, refreshUser } = useAuth();
+  const router = useRouter();
 
   /* Use auth name/email, fall back to display values */
   const [fullName, setFullName] = useState(user?.name ?? 'Amara Okafor');
@@ -215,6 +217,8 @@ export default function DashboardProfilePage() {
     ...user?.profile,
   }));
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
+  const [openingListing, setOpeningListing] = useState(false);
+  const [listingActionError, setListingActionError] = useState('');
 
   const patch = async (p: Partial<ProfileData>, throwOnFailure = false) => {
     const next = { ...profile, ...p };
@@ -244,6 +248,34 @@ export default function DashboardProfilePage() {
   const progressPercent = Math.round((completedCount / totalCount) * 100);
   const allComplete = completedCount === totalCount;
   const listingUnlocked = profile.ninVerified && !!profile.payoutBankName;
+
+  const openListingWizard = async () => {
+    if (openingListing) return;
+    setOpeningListing(true);
+    setListingActionError('');
+    try {
+      // Reconcile older/browser-only profile state with the server before the
+      // dashboard layout applies its profile-completion redirect.
+      const saved = await authApi.saveOwnerProfile(profile);
+      if (!saved.ok) {
+        setListingActionError(saved.error);
+        return;
+      }
+      setProfile({ ...defaultProfileData, ...(saved.data.user.profile as Partial<ProfileData>) });
+      await refreshUser();
+      if (!saved.data.user.profile_completed) {
+        setListingActionError(saved.data.user.verification_status !== 'verified'
+          ? 'Your NIN is not verified by the current verification mode yet. Submit it again from your owner profile.'
+          : 'Some required owner details are not saved yet. Check your phone, location, profile photo and payout account.');
+        return;
+      }
+      router.push('/dashboard/listings/new');
+    } catch {
+      setListingActionError('Could not open the listing form. Please try again.');
+    } finally {
+      setOpeningListing(false);
+    }
+  };
 
   /* ── Masked account for display ── */
   const maskedAccount = profile.payoutAccountNumber
@@ -289,10 +321,11 @@ export default function DashboardProfilePage() {
               {completedCount} of {totalCount} completed
             </p>
             {allComplete && (
-              <Link href="/dashboard/listings/new" className="flex items-center gap-2 rounded-full bg-white text-emerald-700 font-semibold text-sm px-4 py-2 hover:bg-emerald-50 transition-colors whitespace-nowrap">
-                <Plus className="h-4 w-4" /> Create Listing
-              </Link>
+              <button type="button" onClick={() => void openListingWizard()} disabled={openingListing} className="flex items-center gap-2 rounded-full bg-white text-emerald-700 font-semibold text-sm px-4 py-2 hover:bg-emerald-50 disabled:opacity-60 transition-colors whitespace-nowrap">
+                <Plus className="h-4 w-4" /> {openingListing ? 'Opening…' : 'Create Listing'}
+              </button>
             )}
+            {listingActionError && <p role="alert" className="mt-2 text-xs text-white font-medium">{listingActionError}</p>}
           </div>
         </div>
       </div>
