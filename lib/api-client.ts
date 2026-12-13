@@ -119,7 +119,7 @@ export const authApi = {
   becomeOwner: (input: { nin?: string; location?: string } = {}) =>
     post<UserResponse>('/api/auth/become-owner', input),
 
-  saveOwnerProfile: (profile: Record<string, unknown>) =>
+  saveOwnerProfile: (profile: object) =>
     request<UserResponse>('/api/owner/profile', { method: 'PUT', body: JSON.stringify(profile) }),
 
   forgotPassword: (email: string) => post<MessageResponse>('/api/auth/forgot-password', { email }),
