@@ -286,7 +286,7 @@ function EarningsSection() {
    MAIN PAGE
 ═══════════════════════════════════════════════════════════ */
 export default function DashboardOverviewPage() {
-  const { user } = useAuth();
+  const { user, profileComplete } = useAuth();
   const firstName = user?.name?.split(' ')[0] ?? 'there';
 
   return (
@@ -316,7 +316,7 @@ export default function DashboardOverviewPage() {
       </div>
 
       {/* ── GET STARTED BANNER ── */}
-      <GetStartedBanner />
+      {!profileComplete && <GetStartedBanner />}
 
       {/* ── 6 STAT CARDS ── */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
