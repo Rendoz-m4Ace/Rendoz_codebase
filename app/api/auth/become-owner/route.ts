@@ -8,7 +8,7 @@ import {
   getAccessTokenFromCookies,
 } from "@/lib/auth-helpers";
 import { verifyAccessToken } from "@/lib/jwt";
-import { verifyMonnifyNin } from "@/lib/monnify";
+import { verifyNin } from "@/lib/monnify";
 
 // ── Validation schema ────────────────────────────────────────────────────────
 
@@ -86,8 +86,9 @@ export async function POST(req: NextRequest) {
     const user = rawUser as unknown as DbUser;
 
     let ninVerified = false;
+    let ninMode: "development" | "production" | null = null;
     if (nin) {
-      const verification = await verifyMonnifyNin(nin, user.full_name);
+      const verification = await verifyNin(nin, user.full_name);
       if (!verification.ok) {
         return NextResponse.json(
           { error: verification.reason === "mismatch"
@@ -97,6 +98,7 @@ export async function POST(req: NextRequest) {
         );
       }
       ninVerified = true;
+      ninMode = verification.mode;
     }
 
     // Build update payload
@@ -139,7 +141,9 @@ export async function POST(req: NextRequest) {
     const response = NextResponse.json(
       {
         message: nin
-          ? "Your NIN was verified and saved to your owner account."
+          ? ninMode === "development"
+            ? "The 11-digit NIN format was accepted in development mode. Owner profile unlocked for testing."
+            : "Your NIN was verified by Monnify and saved to your owner account."
           : "Owner account activated.",
         user: sanitizeUser(updatedUser),
       },
@@ -149,9 +153,9 @@ export async function POST(req: NextRequest) {
     return setAuthCookies(response, newAccess, newRefresh);
   } catch (err) {
     console.error("[become-owner] Unexpected error:", err);
-    if (err instanceof Error && err.message.startsWith("Monnify configuration:")) {
+    if (err instanceof Error && err.message.startsWith("NIN verification configuration:")) {
       return NextResponse.json(
-        { error: err.message.replace("Monnify configuration: ", "") },
+        { error: err.message.replace("NIN verification configuration: ", "") },
         { status: 503 }
       );
     }

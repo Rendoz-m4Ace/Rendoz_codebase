@@ -227,7 +227,7 @@ function ConfirmationStep({
           </h2>
           <p className="text-sm text-gray-500 mt-0.5">
             {matched
-              ? 'This is sample data generated for the demo. No NIMC or Monnify lookup has taken place.'
+              ? 'This is sample data for the interface only. Development mode checks the 11-digit format; production mode verifies through Monnify.'
               : 'This demo preview shows a mismatch. It is not a result from NIMC or Monnify.'}
           </p>
         </div>
@@ -269,8 +269,7 @@ function ConfirmationStep({
         <div className="flex items-start gap-2.5 rounded-xl bg-green-50 border border-green-200 px-4 py-3 mb-5">
           <CheckCircle2 size={15} className="text-green-500 mt-0.5 shrink-0" />
           <p className="text-xs text-green-700 font-medium">
-            <span className="font-bold">Name matched.</span> Your account name matches the first or last name on your NIN record.
-            Submitting sends your NIN to Monnify for a real verification check. The sample record above is only demo data.
+            <span className="font-bold">Sample result only.</span> The record above is not a real NIN lookup. Submitting uses the configured NIN verification mode.
           </p>
         </div>
       ) : (
@@ -309,7 +308,7 @@ function ConfirmationStep({
             disabled={saving}
             className="min-h-11 px-6 rounded-full bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white text-sm font-bold flex items-center gap-2 transition-colors"
           >
-            <CheckCircle2 size={15} /> {saving ? 'Verifying…' : 'Verify with Monnify'}
+            <CheckCircle2 size={15} /> {saving ? 'Verifying…' : 'Submit NIN'}
           </button>
         ) : (
           <button

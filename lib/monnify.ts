@@ -12,39 +12,36 @@ type NinResponse = {
 };
 
 export type NinVerificationResult =
-  | { ok: true }
+  | { ok: true; mode: "development" | "production" }
   | { ok: false; reason: "mismatch" | "unavailable" };
 
 function getConfig() {
-  const mode = process.env.MONNIFY_MODE || "development";
+  const configuredMode = process.env.NIN_VERIFICATION_MODE;
+  const mode = configuredMode || (process.env.NODE_ENV === "development" ? "development" : "production");
   if (mode !== "development" && mode !== "production") {
-    throw new Error("Monnify configuration: MONNIFY_MODE must be development or production.");
+    throw new Error("NIN verification configuration: NIN_VERIFICATION_MODE must be development or production.");
   }
-
-  const apiKey = mode === "production"
-    ? process.env.MONNIFY_LIVE_API_KEY || process.env.MONNIFY_API_KEY
-    : process.env.MONNIFY_TEST_API_KEY || process.env.MONNIFY_API_KEY;
-  const secretKey = mode === "production"
-    ? process.env.MONNIFY_LIVE_SECRET_KEY || process.env.MONNIFY_SECRET_KEY
-    : process.env.MONNIFY_TEST_SECRET_KEY || process.env.MONNIFY_SECRET_KEY;
-  if (!apiKey || !secretKey) {
-    const prefix = mode === "production" ? "MONNIFY_LIVE" : "MONNIFY_TEST";
-    throw new Error(`Monnify configuration: Add ${prefix}_API_KEY and ${prefix}_SECRET_KEY for ${mode} mode.`);
-  }
-
-  return {
-    apiKey,
-    secretKey,
-    baseUrl: mode === "production" ? "https://api.monnify.com" : "https://sandbox.monnify.com",
-  };
+  return mode;
 }
 
 function normalizeName(value: string | undefined): string {
   return (value ?? "").toLocaleLowerCase("en-NG").replace(/[^a-z]/g, "");
 }
 
-export async function verifyMonnifyNin(nin: string, fullName: string): Promise<NinVerificationResult> {
-  const { apiKey, secretKey, baseUrl } = getConfig();
+export async function verifyNin(nin: string, fullName: string): Promise<NinVerificationResult> {
+  const mode = getConfig();
+  if (!/^\d{11}$/.test(nin)) return { ok: false, reason: "mismatch" };
+
+  // Development mode deliberately verifies only the 11-digit format so the app can
+  // be exercised before Monnify's NIN service is enabled. Never use this in production.
+  if (mode === "development") return { ok: true, mode };
+
+  const apiKey = process.env.MONNIFY_API_KEY;
+  const secretKey = process.env.MONNIFY_SECRET_KEY;
+  if (!apiKey || !secretKey) {
+    throw new Error("NIN verification configuration: Add MONNIFY_API_KEY and MONNIFY_SECRET_KEY for production mode.");
+  }
+  const baseUrl = "https://api.monnify.com";
   const basic = Buffer.from(`${apiKey}:${secretKey}`).toString("base64");
 
   try {
@@ -76,10 +73,10 @@ export async function verifyMonnifyNin(nin: string, fullName: string): Promise<N
       && normalizeName(ninData.lastName) === userLastName;
 
     return ninData.ninInformationMatch === true && namesMatch
-      ? { ok: true }
+      ? { ok: true, mode }
       : { ok: false, reason: "mismatch" };
   } catch (error) {
-    if (error instanceof Error && error.message.startsWith("Monnify configuration:")) throw error;
+    if (error instanceof Error && error.message.startsWith("NIN verification configuration:")) throw error;
     return { ok: false, reason: "unavailable" };
   }
 }
