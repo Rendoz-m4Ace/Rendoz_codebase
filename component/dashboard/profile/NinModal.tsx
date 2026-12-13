@@ -270,7 +270,7 @@ function ConfirmationStep({
           <CheckCircle2 size={15} className="text-green-500 mt-0.5 shrink-0" />
           <p className="text-xs text-green-700 font-medium">
             <span className="font-bold">Name matched.</span> Your account name matches the first or last name on your NIN record.
-            Submitting saves your NIN for verification review. Your account remains pending until a real verification check is connected.
+            Submitting sends your NIN to Monnify for a real verification check. The sample record above is only demo data.
           </p>
         </div>
       ) : (
@@ -309,7 +309,7 @@ function ConfirmationStep({
             disabled={saving}
             className="min-h-11 px-6 rounded-full bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white text-sm font-bold flex items-center gap-2 transition-colors"
           >
-            <CheckCircle2 size={15} /> {saving ? 'Saving…' : 'Submit NIN for Review'}
+            <CheckCircle2 size={15} /> {saving ? 'Verifying…' : 'Verify with Monnify'}
           </button>
         ) : (
           <button

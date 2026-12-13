@@ -216,12 +216,13 @@ export default function DashboardProfilePage() {
   }));
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
 
-  const patch = async (p: Partial<ProfileData>) => {
+  const patch = async (p: Partial<ProfileData>, throwOnFailure = false) => {
     const next = { ...profile, ...p };
     setProfile(next);
     const result = await authApi.saveOwnerProfile(next);
     if (!result.ok) {
       console.error('[owner-profile] Save failed:', result.error);
+      if (throwOnFailure) throw new Error(result.error);
       return;
     }
     await refreshUser();
@@ -702,7 +703,7 @@ export default function DashboardProfilePage() {
           onSave={async (nin) => {
             const result = await authApi.becomeOwner({ nin });
             if (!result.ok) throw new Error(result.error);
-            await patch({ ninVerified: false });
+            await patch({ ninVerified: result.data.user.verification_status === 'verified' }, true);
             await refreshUser();
           }}
           onClose={() => setActiveModal(null)}

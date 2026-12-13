@@ -8,6 +8,7 @@ import {
   getAccessTokenFromCookies,
 } from "@/lib/auth-helpers";
 import { verifyAccessToken } from "@/lib/jwt";
+import { verifyMonnifyNin } from "@/lib/monnify";
 
 // ── Validation schema ────────────────────────────────────────────────────────
 
@@ -84,6 +85,20 @@ export async function POST(req: NextRequest) {
 
     const user = rawUser as unknown as DbUser;
 
+    let ninVerified = false;
+    if (nin) {
+      const verification = await verifyMonnifyNin(nin, user.full_name);
+      if (!verification.ok) {
+        return NextResponse.json(
+          { error: verification.reason === "mismatch"
+            ? "The NIN details do not match the name on your account. Check your details and try again."
+            : "NIN verification is temporarily unavailable. Please try again later." },
+          { status: verification.reason === "mismatch" ? 422 : 503 }
+        );
+      }
+      ninVerified = true;
+    }
+
     // Build update payload
     const updateData: Record<string, unknown> = {
       role: user.role.includes("owner") ? user.role : [...user.role, "owner"],
@@ -92,7 +107,7 @@ export async function POST(req: NextRequest) {
     if (nin) {
       updateData.nin = nin;
       updateData.nin_submitted_at = new Date().toISOString();
-      updateData.verification_status = "pending";
+      updateData.verification_status = ninVerified ? "verified" : "pending";
     }
 
     if (location) {
@@ -124,7 +139,7 @@ export async function POST(req: NextRequest) {
     const response = NextResponse.json(
       {
         message: nin
-          ? "Owner account activated. Your NIN is under review."
+          ? "Your NIN was verified and saved to your owner account."
           : "Owner account activated.",
         user: sanitizeUser(updatedUser),
       },
@@ -134,6 +149,12 @@ export async function POST(req: NextRequest) {
     return setAuthCookies(response, newAccess, newRefresh);
   } catch (err) {
     console.error("[become-owner] Unexpected error:", err);
+    if (err instanceof Error && err.message.includes("Monnify NIN verification is not configured")) {
+      return NextResponse.json(
+        { error: "NIN verification isn't configured yet. Add the Monnify API key and secret in the deployment settings." },
+        { status: 503 }
+      );
+    }
     return NextResponse.json(
       { error: "An unexpected error occurred. Please try again." },
       { status: 500 }
